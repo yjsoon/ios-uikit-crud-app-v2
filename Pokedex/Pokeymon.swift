@@ -7,7 +7,7 @@
 
 import UIKit
 
-enum PokeymonType: String, CaseIterable, Codable {
+nonisolated enum PokeymonType: String, CaseIterable, Codable, Hashable {
     case fire
     case water
     case earth
@@ -31,7 +31,7 @@ enum PokeymonType: String, CaseIterable, Codable {
     }
 }
 
-struct Pokeymon: Identifiable, Codable {
+nonisolated struct Pokeymon: Identifiable, Codable, Hashable {
     let id: UUID
     var name: String
     var type: PokeymonType

@@ -12,6 +12,7 @@ class ListViewController: UIViewController {
     // MARK: - Properties
     private var pokeymon: [Pokeymon] = []
     private let store = PokeymonDataStore.shared
+    private var dataSource: UITableViewDiffableDataSource<PokeymonType, Pokeymon>!
 
     private let tableView: UITableView = {
         let table = UITableView()
@@ -25,6 +26,7 @@ class ListViewController: UIViewController {
         super.viewDidLoad()
         setupUI()
         pokeymon = store.loadPokeymon()
+        applySnapshot(animatingDifferences: false)
 
         // Save data when app goes to background
         NotificationCenter.default.addObserver(
@@ -39,7 +41,7 @@ class ListViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        tableView.reloadData()
+        applySnapshot()
     }
 
     // MARK: - Setup
@@ -72,7 +74,6 @@ class ListViewController: UIViewController {
         // Setup table view
         view.addSubview(tableView)
         tableView.delegate = self
-        tableView.dataSource = self
 
         NSLayoutConstraint.activate([
             tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -80,6 +81,23 @@ class ListViewController: UIViewController {
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
+
+        // Configure diffable data source
+        dataSource = UITableViewDiffableDataSource<PokeymonType, Pokeymon>(
+            tableView: tableView
+        ) { tableView, indexPath, pokeymon in
+            guard let cell = tableView.dequeueReusableCell(
+                withIdentifier: PokeymonTableViewCell.identifier,
+                for: indexPath
+            ) as? PokeymonTableViewCell else {
+                return UITableViewCell()
+            }
+            cell.configure(with: pokeymon)
+            return cell
+        }
+
+        dataSource.defaultRowAnimation = .fade
+        tableView.dataSource = dataSource
     }
 
     // MARK: - Actions
@@ -89,24 +107,25 @@ class ListViewController: UIViewController {
         let navController = UINavigationController(rootViewController: formVC)
         present(navController, animated: true)
     }
-}
 
-// MARK: - UITableViewDataSource
-extension ListViewController: UITableViewDataSource {
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return pokeymon.count
-    }
+    // MARK: - Diffable Data Source
+    private func applySnapshot(animatingDifferences: Bool = true) {
+        var snapshot = NSDiffableDataSourceSnapshot<PokeymonType, Pokeymon>()
 
-    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(
-            withIdentifier: PokeymonTableViewCell.identifier,
-            for: indexPath
-        ) as? PokeymonTableViewCell else {
-            return UITableViewCell()
+        // Group pokeymon by type
+        let grouped = Dictionary(grouping: pokeymon, by: { $0.type })
+
+        // Sort types alphabetically
+        let sortedTypes = grouped.keys.sorted(by: { $0.rawValue < $1.rawValue })
+
+        // Build snapshot
+        snapshot.appendSections(sortedTypes)
+        for type in sortedTypes {
+            snapshot.appendItems(grouped[type]!, toSection: type)
         }
 
-        cell.configure(with: pokeymon[indexPath.row])
-        return cell
+        // Apply it to the data source
+        dataSource.apply(snapshot, animatingDifferences: animatingDifferences)
     }
 }
 
@@ -115,17 +134,14 @@ extension ListViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
 
-        let selectedPokeymon = pokeymon[indexPath.row]
+        guard let selectedPokeymon = dataSource.itemIdentifier(for: indexPath) else { return }
         let detailVC = PokeymonDetailViewController(pokeymon: selectedPokeymon)
         navigationController?.pushViewController(detailVC, animated: true)
     }
 
-    func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
-        if editingStyle == .delete {
-            pokeymon.remove(at: indexPath.row)
-            store.savePokeymon(pokeymon)
-            tableView.deleteRows(at: [indexPath], with: .fade)
-        }
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        let type = dataSource.snapshot().sectionIdentifiers[section]
+        return type.rawValue.capitalized
     }
 
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
@@ -142,7 +158,7 @@ extension ListViewController: PokeymonFormViewControllerDelegate {
     func didAddPokeymon(_ pokeymon: Pokeymon) {
         self.pokeymon.append(pokeymon)
         store.savePokeymon(self.pokeymon)
-        tableView.reloadData()
+        applySnapshot()
     }
 
     func didUpdatePokeymon(_ pokeymon: Pokeymon) {
@@ -150,7 +166,7 @@ extension ListViewController: PokeymonFormViewControllerDelegate {
         if let index = self.pokeymon.firstIndex(where: { $0.id == pokeymon.id }) {
             self.pokeymon[index] = pokeymon  // replace old struct with new one
             store.savePokeymon(self.pokeymon)
-            tableView.reloadData()
+            applySnapshot()
         }
     }
 }
