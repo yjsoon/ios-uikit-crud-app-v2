@@ -7,18 +7,29 @@
 
 import UIKit
 
+// MARK: - Custom Diffable Data Source
+class PokeymonDataSource: UITableViewDiffableDataSource<PokeymonType, Pokeymon> {
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        let type = snapshot().sectionIdentifiers[section]
+        return type.rawValue.capitalized
+    }
+}
+
 class ListViewController: UIViewController {
 
     // MARK: - Properties
     private var pokeymon: [Pokeymon] = []
     private let store = PokeymonDataStore.shared
-    private var dataSource: UITableViewDiffableDataSource<PokeymonType, Pokeymon>!
+    private var dataSource: PokeymonDataSource!
 
     private let searchController = UISearchController(searchResultsController: nil)
     private var filteredPokeymon: [Pokeymon] = []
+    private var scopeTitles: [String] = ["All"] + PokeymonType.allCases.map { $0.rawValue.capitalized }
 
     private var isSearching: Bool {
-        searchController.isActive && !(searchController.searchBar.text?.isEmpty ?? true)
+        let hasText = !(searchController.searchBar.text?.isEmpty ?? true)
+        let hasScope = searchController.searchBar.selectedScopeButtonIndex != 0 // not "All"
+        return searchController.isActive && (hasText || hasScope)
     }
 
     private let tableView: UITableView = {
@@ -82,6 +93,8 @@ class ListViewController: UIViewController {
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
         searchController.searchBar.placeholder = "Search Pokeymon"
+        searchController.searchBar.scopeButtonTitles = scopeTitles
+        searchController.searchBar.delegate = self
         navigationItem.searchController = searchController
         definesPresentationContext = true
 
@@ -97,7 +110,7 @@ class ListViewController: UIViewController {
         ])
 
         // Configure diffable data source
-        dataSource = UITableViewDiffableDataSource<PokeymonType, Pokeymon>(
+        dataSource = PokeymonDataSource(
             tableView: tableView
         ) { tableView, indexPath, pokeymon in
             guard let cell = tableView.dequeueReusableCell(
@@ -143,22 +156,57 @@ class ListViewController: UIViewController {
 
         // Apply it to the data source
         dataSource.apply(snapshot, animatingDifferences: animatingDifferences)
+        updateBackgroundMessage()
+    }
+
+    private func updateBackgroundMessage() {
+        let label = UILabel()
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.textColor = .secondaryLabel
+
+        if pokeymon.isEmpty {
+            label.text = "No Pokeymon yet.\nTap + to add one."
+        } else if isSearching && filteredPokeymon.isEmpty {
+            label.text = "No results."
+        } else {
+            tableView.backgroundView = nil
+            return
+        }
+
+        tableView.backgroundView = label
     }
 }
 
 // MARK: - UISearchResultsUpdating
 extension ListViewController: UISearchResultsUpdating {
     func updateSearchResults(for searchController: UISearchController) {
-        guard let searchText = searchController.searchBar.text?.lowercased(),
-              !searchText.isEmpty else {
-            applySnapshot()
-            return
+        let searchText = searchController.searchBar.text?.lowercased() ?? ""
+        let selectedScope = searchController.searchBar.selectedScopeButtonIndex
+
+        // Start from all pokeymon
+        var results = pokeymon
+
+        // Filter by scope (type) if not "All"
+        if selectedScope > 0 {
+            let selectedType = PokeymonType.allCases[selectedScope - 1]
+            results = results.filter { $0.type == selectedType }
         }
 
-        filteredPokeymon = pokeymon.filter { pokeymon in
-            pokeymon.name.lowercased().contains(searchText)
+        // Filter by search text if not empty
+        if !searchText.isEmpty {
+            results = results.filter { $0.name.lowercased().contains(searchText) }
         }
+
+        filteredPokeymon = results
         applySnapshot()
+    }
+}
+
+// MARK: - UISearchBarDelegate
+extension ListViewController: UISearchBarDelegate {
+    func searchBar(_ searchBar: UISearchBar, selectedScopeButtonIndexDidChange selectedScope: Int) {
+        updateSearchResults(for: searchController)
     }
 }
 
@@ -172,9 +220,17 @@ extension ListViewController: UITableViewDelegate {
         navigationController?.pushViewController(detailVC, animated: true)
     }
 
-    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        let type = dataSource.snapshot().sectionIdentifiers[section]
-        return type.rawValue.capitalized
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard let pokeymon = dataSource.itemIdentifier(for: indexPath) else { return nil }
+
+        let delete = UIContextualAction(style: .destructive, title: "Delete") { _, _, done in
+            self.pokeymon.removeAll { $0.id == pokeymon.id }
+            self.store.savePokeymon(self.pokeymon)
+            self.applySnapshot()
+            done(true)
+        }
+
+        return UISwipeActionsConfiguration(actions: [delete])
     }
 
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
