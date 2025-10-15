@@ -45,20 +45,12 @@ class ListViewController: UIViewController {
         setupUI()
         pokeymon = store.loadPokeymon()
         applySnapshot(animatingDifferences: false)
-
-        // Save data when app goes to background
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.willResignActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            guard let self else { return }
-            self.store.savePokeymon(self.pokeymon)
-        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // Reload from store in case DetailVC made changes
+        pokeymon = store.loadPokeymon()
         applySnapshot()
     }
 
@@ -224,8 +216,8 @@ extension ListViewController: UITableViewDelegate {
         guard let pokeymon = dataSource.itemIdentifier(for: indexPath) else { return nil }
 
         let delete = UIContextualAction(style: .destructive, title: "Delete") { _, _, done in
-            self.pokeymon.removeAll { $0.id == pokeymon.id }
-            self.store.savePokeymon(self.pokeymon)
+            self.store.deletePokeymon(withId: pokeymon.id)
+            self.pokeymon = self.store.loadPokeymon()
             self.applySnapshot()
             done(true)
         }
@@ -245,17 +237,14 @@ extension ListViewController: UITableViewDelegate {
 // MARK: - PokeymonFormViewControllerDelegate
 extension ListViewController: PokeymonFormViewControllerDelegate {
     func didAddPokeymon(_ pokeymon: Pokeymon) {
-        self.pokeymon.append(pokeymon)
-        store.savePokeymon(self.pokeymon)
+        store.addPokeymon(pokeymon)
+        self.pokeymon = store.loadPokeymon()
         applySnapshot()
     }
 
     func didUpdatePokeymon(_ pokeymon: Pokeymon) {
-        // Find the pokeymon by ID and replace it in the array
-        if let index = self.pokeymon.firstIndex(where: { $0.id == pokeymon.id }) {
-            self.pokeymon[index] = pokeymon  // replace old struct with new one
-            store.savePokeymon(self.pokeymon)
-            applySnapshot()
-        }
+        store.updatePokeymon(pokeymon)
+        self.pokeymon = store.loadPokeymon()
+        applySnapshot()
     }
 }

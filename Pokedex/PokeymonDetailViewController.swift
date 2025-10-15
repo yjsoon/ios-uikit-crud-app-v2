@@ -11,6 +11,7 @@ class PokeymonDetailViewController: UITableViewController {
 
     // MARK: - Properties
     var pokeymon: Pokeymon
+    private let store = PokeymonDataStore.shared
 
     // MARK: - Initializer
     init(pokeymon: Pokeymon) {
@@ -115,5 +116,8 @@ extension PokeymonDetailViewController: PokeymonFormViewControllerDelegate {
         // Must reassign the stored property (struct = value type)
         self.pokeymon = pokeymon
         tableView.reloadData()
+
+        // Save to store - ListVC will reload from store when it appears
+        store.updatePokeymon(pokeymon)
     }
 }

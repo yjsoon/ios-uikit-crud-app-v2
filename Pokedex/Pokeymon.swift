@@ -71,8 +71,29 @@ class PokeymonDataStore {
         return pokeymon
     }
 
-    func savePokeymon(_ pokeymon: [Pokeymon]) {
+    private func savePokeymon(_ pokeymon: [Pokeymon]) {
         guard let data = try? JSONEncoder().encode(pokeymon) else { return }
         try? data.write(to: fileURL)
+    }
+
+    // MARK: - CRUD Operations
+    func addPokeymon(_ pokeymon: Pokeymon) {
+        var all = loadPokeymon()
+        all.append(pokeymon)
+        savePokeymon(all)
+    }
+
+    func updatePokeymon(_ pokeymon: Pokeymon) {
+        var all = loadPokeymon()
+        if let index = all.firstIndex(where: { $0.id == pokeymon.id }) {
+            all[index] = pokeymon
+            savePokeymon(all)
+        }
+    }
+
+    func deletePokeymon(withId id: UUID) {
+        var all = loadPokeymon()
+        all.removeAll { $0.id == id }
+        savePokeymon(all)
     }
 }
