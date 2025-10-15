@@ -7,7 +7,7 @@
 
 import UIKit
 
-enum PokeymonType: String, CaseIterable {
+enum PokeymonType: String, CaseIterable, Codable {
     case fire
     case water
     case earth
@@ -31,7 +31,7 @@ enum PokeymonType: String, CaseIterable {
     }
 }
 
-struct Pokeymon: Identifiable {
+struct Pokeymon: Identifiable, Codable {
     let id: UUID
     var name: String
     var type: PokeymonType
@@ -46,5 +46,33 @@ struct Pokeymon: Identifiable {
         self.attack = attack
         self.defense = defense
         self.dateCaptured = dateCaptured
+    }
+}
+
+// MARK: - Data Store
+class PokeymonDataStore {
+    static let shared = PokeymonDataStore()
+
+    private init() {}
+
+    private var fileURL: URL {
+        let documentsPath = FileManager.default.urls(
+            for: .documentDirectory,
+            in: .userDomainMask
+        )[0]
+        return documentsPath.appendingPathComponent("pokeymon.json")
+    }
+
+    func loadPokeymon() -> [Pokeymon] {
+        guard let data = try? Data(contentsOf: fileURL),
+              let pokeymon = try? JSONDecoder().decode([Pokeymon].self, from: data) else {
+            return []
+        }
+        return pokeymon
+    }
+
+    func savePokeymon(_ pokeymon: [Pokeymon]) {
+        guard let data = try? JSONEncoder().encode(pokeymon) else { return }
+        try? data.write(to: fileURL)
     }
 }

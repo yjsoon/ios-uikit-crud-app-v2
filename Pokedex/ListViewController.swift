@@ -11,6 +11,7 @@ class ListViewController: UIViewController {
 
     // MARK: - Properties
     private var pokeymon: [Pokeymon] = []
+    private let store = PokeymonDataStore.shared
 
     private let tableView: UITableView = {
         let table = UITableView()
@@ -23,6 +24,17 @@ class ListViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         setupUI()
+        pokeymon = store.loadPokeymon()
+
+        // Save data when app goes to background
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.store.savePokeymon(self.pokeymon)
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -111,6 +123,7 @@ extension ListViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
         if editingStyle == .delete {
             pokeymon.remove(at: indexPath.row)
+            store.savePokeymon(pokeymon)
             tableView.deleteRows(at: [indexPath], with: .fade)
         }
     }
@@ -128,6 +141,7 @@ extension ListViewController: UITableViewDelegate {
 extension ListViewController: PokeymonFormViewControllerDelegate {
     func didAddPokeymon(_ pokeymon: Pokeymon) {
         self.pokeymon.append(pokeymon)
+        store.savePokeymon(self.pokeymon)
         tableView.reloadData()
     }
 
@@ -135,6 +149,7 @@ extension ListViewController: PokeymonFormViewControllerDelegate {
         // Find the pokeymon by ID and replace it in the array
         if let index = self.pokeymon.firstIndex(where: { $0.id == pokeymon.id }) {
             self.pokeymon[index] = pokeymon  // replace old struct with new one
+            store.savePokeymon(self.pokeymon)
             tableView.reloadData()
         }
     }
