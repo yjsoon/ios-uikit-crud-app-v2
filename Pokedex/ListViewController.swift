@@ -14,6 +14,13 @@ class ListViewController: UIViewController {
     private let store = PokeymonDataStore.shared
     private var dataSource: UITableViewDiffableDataSource<PokeymonType, Pokeymon>!
 
+    private let searchController = UISearchController(searchResultsController: nil)
+    private var filteredPokeymon: [Pokeymon] = []
+
+    private var isSearching: Bool {
+        searchController.isActive && !(searchController.searchBar.text?.isEmpty ?? true)
+    }
+
     private let tableView: UITableView = {
         let table = UITableView()
         table.register(PokeymonTableViewCell.self, forCellReuseIdentifier: PokeymonTableViewCell.identifier)
@@ -71,6 +78,13 @@ class ListViewController: UIViewController {
             action: #selector(addButtonTapped)
         )
 
+        // Configure search
+        searchController.searchResultsUpdater = self
+        searchController.obscuresBackgroundDuringPresentation = false
+        searchController.searchBar.placeholder = "Search Pokeymon"
+        navigationItem.searchController = searchController
+        definesPresentationContext = true
+
         // Setup table view
         view.addSubview(tableView)
         tableView.delegate = self
@@ -112,8 +126,11 @@ class ListViewController: UIViewController {
     private func applySnapshot(animatingDifferences: Bool = true) {
         var snapshot = NSDiffableDataSourceSnapshot<PokeymonType, Pokeymon>()
 
+        // Use filtered data if searching
+        let current = isSearching ? filteredPokeymon : pokeymon
+
         // Group pokeymon by type
-        let grouped = Dictionary(grouping: pokeymon, by: { $0.type })
+        let grouped = Dictionary(grouping: current, by: { $0.type })
 
         // Sort types alphabetically
         let sortedTypes = grouped.keys.sorted(by: { $0.rawValue < $1.rawValue })
@@ -126,6 +143,22 @@ class ListViewController: UIViewController {
 
         // Apply it to the data source
         dataSource.apply(snapshot, animatingDifferences: animatingDifferences)
+    }
+}
+
+// MARK: - UISearchResultsUpdating
+extension ListViewController: UISearchResultsUpdating {
+    func updateSearchResults(for searchController: UISearchController) {
+        guard let searchText = searchController.searchBar.text?.lowercased(),
+              !searchText.isEmpty else {
+            applySnapshot()
+            return
+        }
+
+        filteredPokeymon = pokeymon.filter { pokeymon in
+            pokeymon.name.lowercased().contains(searchText)
+        }
+        applySnapshot()
     }
 }
 
