@@ -112,6 +112,8 @@ class PokeymonDetailViewController: UITableViewController {
 // MARK: - PokeymonFormViewControllerDelegate
 extension PokeymonDetailViewController: PokeymonFormViewControllerDelegate {
     func didUpdatePokeymon(_ pokeymon: Pokeymon) {
+        // Must reassign the stored property (struct = value type)
+        self.pokeymon = pokeymon
         tableView.reloadData()
     }
 }

@@ -130,4 +130,12 @@ extension ListViewController: PokeymonFormViewControllerDelegate {
         self.pokeymon.append(pokeymon)
         tableView.reloadData()
     }
+
+    func didUpdatePokeymon(_ pokeymon: Pokeymon) {
+        // Find the pokeymon by ID and replace it in the array
+        if let index = self.pokeymon.firstIndex(where: { $0.id == pokeymon.id }) {
+            self.pokeymon[index] = pokeymon  // replace old struct with new one
+            tableView.reloadData()
+        }
+    }
 }

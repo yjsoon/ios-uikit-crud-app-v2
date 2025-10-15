@@ -31,14 +31,16 @@ enum PokeymonType: String, CaseIterable {
     }
 }
 
-class Pokeymon {
+struct Pokeymon: Identifiable {
+    let id: UUID
     var name: String
     var type: PokeymonType
     var attack: Int
     var defense: Int
     var dateCaptured: Date
 
-    init(name: String, type: PokeymonType, attack: Int, defense: Int, dateCaptured: Date = Date()) {
+    init(id: UUID = UUID(), name: String, type: PokeymonType, attack: Int, defense: Int, dateCaptured: Date = Date()) {
+        self.id = id
         self.name = name
         self.type = type
         self.attack = attack

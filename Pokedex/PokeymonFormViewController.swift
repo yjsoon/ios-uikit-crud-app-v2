@@ -224,21 +224,24 @@ class PokeymonFormViewController: UITableViewController {
             showAlert(message: "Please enter a name for your Pokeymon")
             return
         }
-        
+
         let selectedTypeIndex = typePicker.selectedRow(inComponent: 0)
         let type = PokeymonType.allCases[selectedTypeIndex]
         let attack = Int(attackStepper.value)
         let defense = Int(defenseStepper.value)
         let dateCaptured = datePicker.date
-        
+
         if let existingPokeymon = pokeymon {
-            // Mutate existing instance (class = reference type)
-            existingPokeymon.name = name
-            existingPokeymon.type = type
-            existingPokeymon.attack = attack
-            existingPokeymon.defense = defense
-            existingPokeymon.dateCaptured = dateCaptured
-            delegate?.didUpdatePokeymon(existingPokeymon)
+            // Create new instance with updated values (struct = value type)
+            let updatedPokeymon = Pokeymon(
+                id: existingPokeymon.id,  // keep same ID!
+                name: name,
+                type: type,
+                attack: attack,
+                defense: defense,
+                dateCaptured: dateCaptured
+            )
+            delegate?.didUpdatePokeymon(updatedPokeymon)
         } else {
             let newPokeymon = Pokeymon(
                 name: name,
@@ -249,7 +252,7 @@ class PokeymonFormViewController: UITableViewController {
             )
             delegate?.didAddPokeymon(newPokeymon)
         }
-        
+
         dismiss(animated: true)
     }
     
